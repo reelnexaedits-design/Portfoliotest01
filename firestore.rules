@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuth() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return isAuth() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Users — read own, admin reads all
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Projects — public read, admin write
+    match /projects/{projectId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Testimonials — public read, admin write
+    match /testimonials/{testimonialId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Pricing Plans — public read, admin write
+    match /pricingPlans/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Contact Leads — anyone can create, admin reads/updates
+    match /contactLeads/{leadId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Support Tickets — auth user creates own, admin reads all
+    match /supportTickets/{ticketId} {
+      allow create: if isAuth();
+      allow read, update: if isAdmin() || (isAuth() && resource.data.userId == request.auth.uid);
+    }
+
+    // Invoices — user reads own, admin reads all
+    match /invoices/{invoiceId} {
+      allow read: if isAdmin() || (isAuth() && resource.data.userId == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    // Subscriptions — user reads own, server writes
+    match /subscriptions/{subId} {
+      allow read: if isAdmin() || (isAuth() && resource.data.userId == request.auth.uid);
+      allow write: if isAdmin();
+    }
+  }
+}
